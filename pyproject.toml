@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "annotated-types==0.7.0",
+    "bluecat-libraries>=25.3.0",
     "certifi==2026.2.25",
     "charset-normalizer==3.4.6",
     "click==8.3.1",

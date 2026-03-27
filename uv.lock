@@ -12,6 +12,18 @@ wheels = [
 ]
 
 [[package]]
+name = "bluecat-libraries"
+version = "25.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bd/2d/08394676bd1a9ac2dbb20aed01e064c83e0cc79db60cb97a9c902980e114/bluecat_libraries-25.3.0.tar.gz", hash = "sha256:cb4e5dac4a9365a78814e58093ef2e60dd9d39cfb8e4a15ff41ec6cfd8a6d8a5", size = 117520, upload-time = "2025-11-14T16:01:44.114Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/db/c3/f035e368c3c91fd10d802b0cc7bb31a08e69c4d30390f49c4caa2fd12216/bluecat_libraries-25.3.0-py3-none-any.whl", hash = "sha256:ee321e88e7f2acdc95dc15270dfcf02b4ab37207a6741fa4694484168c3b3b06", size = 151442, upload-time = "2025-11-14T16:01:43.103Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.2.25"
 source = { registry = "https://pypi.org/simple" }
@@ -97,6 +109,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "annotated-types" },
+    { name = "bluecat-libraries" },
     { name = "certifi" },
     { name = "charset-normalizer" },
     { name = "click" },
@@ -112,6 +125,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "annotated-types", specifier = "==0.7.0" },
+    { name = "bluecat-libraries", specifier = ">=25.3.0" },
     { name = "certifi", specifier = "==2026.2.25" },
     { name = "charset-normalizer", specifier = "==3.4.6" },
     { name = "click", specifier = "==8.3.1" },

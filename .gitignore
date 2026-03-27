@@ -3,3 +3,4 @@ dist/
 proteuscmd.egg-info/
 proteuscmd/__pycache__/
 venv/
+.docs
