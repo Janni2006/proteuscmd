@@ -1,6 +1,7 @@
 import ipaddress
 import requests
-
+from bluecat_libraries.address_manager.apiv2 import Client, MediaType
+from ..models.common.resource import ResourceType
 
 class Proteus:
 
@@ -8,13 +9,13 @@ class Proteus:
     __password: str = ''
     __base_url: str = ''
     __replacements: dict[str, str] = {}
-    __auth_header: dict[str, str] = {}
 
     def __init__(self, user, password, base_url, replacements):
         self.__user = user
         self.__password = password
         self.__base_url = base_url
         self.__replacements = replacements
+        self.__proteus = Client(base_url)
 
     def __enter__(self):
         self.login()
@@ -27,31 +28,52 @@ class Proteus:
         '''Build URL based on configuration.
         '''
         path = path.lstrip('/')
-        return f'{self.__base_url}/Services/REST/v1/{path}'
+        return f'{self.__base_url}/api/v2/{path}'
 
     def __post(self, path, params):
-        response = requests.post(self.__url(path),
-                                 params=params,
-                                 headers=self.__auth_header,
-                                 timeout=30)
-        if response.status_code >= 300:
-            raise Exception(f'Error from requesting {path}: {response.text}')
-        return response.json()
+        if not self.__proteus.is_authenticated:
+            self.login()
+
+        # Only 200 is an expected status code by default, every other code should raise an exception??
+        response = self.__proteus.http_post(path, params=params, timeout=30) 
+        
+        if type(response) == dict[str, str]:
+            try:
+                return response['data']
+            except KeyError:
+                raise Exception(f'Error from requesting {path}: {response}')
+        else:
+            return response
 
     def __get(self, path, params):
-        response = requests.get(self.__url(path),
-                                params=params,
-                                headers=self.__auth_header,
-                                timeout=30)
-        if response.status_code >= 300:
-            raise Exception(f'Error from requesting {path}: {response.text}')
-        return response.json()
+        if not self.__proteus.is_authenticated:
+            self.login()
+
+        # Only 200 is an expected status code by default, every other code should raise an exception??
+        response = self.__proteus.http_get(path, params=params, timeout=30)
+        
+        if type(response) == dict[str, str]:
+            try:
+                return response['data']
+            except KeyError:
+                raise Exception(f'Error from requesting {path}: {response}')
+        else:
+            return response
 
     def __delete(self, path, params):
-        return requests.delete(self.__url(path),
-                               params=params,
-                               headers=self.__auth_header,
-                               timeout=30)
+        if not self.__proteus.is_authenticated:
+            self.login()
+
+        # Only 200 is an expected status code by default, every other code should raise an exception??
+        response = self.__proteus.http_delete(path, params=params, timeout=30)
+        
+        if type(response) == dict[str, str]:
+            try:
+                return response['data']
+            except KeyError:
+                raise Exception(f'Error from requesting {path}: {response}')
+        else:
+            return response
 
     def __parse_domain(self, domain):
         for src, to in self.__replacements.items():
@@ -84,19 +106,12 @@ class Proteus:
     def login(self):
         '''Logging in at Proteus.
         '''
-        payload = {'username': self.__user, 'password': self.__password}
-        result = requests.get(self.__url('login'),
-                              params=payload,
-                              timeout=30).json()
-        token = result.split()[2] + ' ' + result.split()[3]
-        self.__auth_header = {
-                'Authorization': token,
-                'Content-Type': 'application/json'}
+        self.__proteus.login(self.__user, self.__password)
 
     def logout(self):
         '''Logout from BlueCat
         '''
-        self.__get('logout', {})
+        self.__proteus.logout()
 
     def get_entities_by_name(self, name, parent, object_type):
         params = {'count': 10,
@@ -256,7 +271,7 @@ class Proteus:
                       'viewId': view}
             return self.__post('addAliasRecord', params)
 
-    def delete_record(self, view, domain):
+    def delete_record(self, view: int, domain:str):
 
         zones, host = self.__parse_domain(domain)
 
