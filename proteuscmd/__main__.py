@@ -231,11 +231,11 @@ def ip_delete(proteus: Proteus, force, version, ip):
         click.confirm(f'Do you really want do delete {ip}?', abort=True)
 
     # get notwork information
-    data = proteus.get_entities_by_name('default', 0, 'Configuration')
-    conf_id = data[0]['id']
-    container_id = proteus.get_container_by_ip(ip, conf_id)['id']
+    data = proteus.__configuration_client.getDefaultConfiguration()
+    if not data:
+        raise Exception('No default configuration found.')
 
-    proteus.delete_ip_address(ip, container_id)
+    proteus.delete_ip_address(ip, data.id)
 
 
 @ip.command(name='map')

@@ -3,6 +3,16 @@ import requests
 from bluecat_libraries.address_manager.apiv2 import Client, MediaType
 from ..models.common.resource import ResourceType
 
+from .configuration import ConfigurationClient
+from .ranges import RangesClient
+from .views import ViewsClient, ZoneClient
+from .address import AddressClient
+from .resource import ResourceClient
+
+from ipaddress import IPv4Address, IPv6Address
+
+from typing import Literal
+
 class Proteus:
 
     __user: str = ''
@@ -16,6 +26,14 @@ class Proteus:
         self.__base_url = base_url
         self.__replacements = replacements
         self.__proteus = Client(base_url)
+
+
+        self.__ranges_client = RangesClient(self.__proteus)
+        self.__view_client = ViewsClient(self.__proteus)
+        self.__configuration_client = ConfigurationClient(self.__proteus)
+        self.__address_client = AddressClient(self.__proteus)
+        self.__zone_client = ZoneClient(self.__proteus)
+        self.__resource_client = ResourceClient(self.__proteus)
 
     def __enter__(self):
         self.login()
@@ -113,15 +131,14 @@ class Proteus:
         '''
         self.__proteus.logout()
 
-    def get_entities_by_name(self, name, parent, object_type):
-        params = {'count': 10,
-                  'name': name,
-                  'parentId': parent,
-                  'start': 0,
-                  'type': object_type}
-        return self.__get('getEntitiesByName', params)
+    def get_entities_by_name(self, name, parent, object_type: ResourceType):
+        match object_type:
+            case ResourceType.IPv4DHCPRange:
+                return self.__ranges_client
+            case _:
+                raise ValueError("The provided object_type ist not yet implemented.")
 
-    def get_entities(self, parent, object_type):
+    def get_entities(self, parent: int, object_type: ResourceType):
         params = {'count': 50,
                   'parentId': parent,
                   'start': 0,
@@ -191,47 +208,56 @@ class Proteus:
         else:
             return self.__post('assignIP6Address', params)
 
-    def get_container_by_ip(self, address, conf_id):
-        params = {'address': address.compressed,
-                  'containerId': conf_id,
-                  'type': f'IP{address.version}Network'}
-        # https://docs.bluecatnetworks.com/r/Address-Manager-API-Guide/GET/v1/getIPRangedByIP/9.3.0
-        return self.__get('getIPRangedByIP', params=params)
 
-    def get_ip_address(self, ip, container_id):
-        params = {'address': ip.compressed, 'containerId': container_id}
-        data = self.__get(f'getIP{ip.version}Address', params=params)
-        if data.get('properties'):
-            data['properties'] = self.__parse_properties(data['properties'])
+
+    def get_container_by_ip(self, address: IPv4Address | IPv6Address, conf_id):        
+        return self.__ranges_client.getRangeByIp(address)
+
+    def get_ip_address(self, ip: IPv4Address|IPv6Address, container_id: int | None = None):
+        if container_id:
+            data = self.__address_client.getByIPandNetwork(ip, container_id)
+        else:            
+            data = self.__address_client.getByIp(ip)
+        
+        # TODO: Check if there are properties which have to be split here (according to specification there are none)
+        # if data.get('properties'):
+        #     data['properties'] = self.__parse_properties(data['properties'])
+
         return data
 
-    def delete_ip_address(self, ip, container_id):
-        object_id = self.get_ip_address(ip, container_id)['id']
-        payload = {'objectId': object_id}
-        return self.__delete('delete', payload)
+    def delete_ip_address(self, ip: IPv4Address | IPv6Address, container_id: int | None = None):
+        object_id = self.get_ip_address(ip)
+        if not object_id:
+            raise ValueError(f"No address found for IP: {ip}")
+        
+        return self.__address_client.deleteById(object_id.id)
 
-    def get_requested_views(self, view_arg):
+    def get_requested_views(self, view_arg: Literal['intern', 'extern', 'all']):
         '''Get requested views.
         view_arg can be intern, extern or all.
         It controls if this will return the view intern, extern or both.
         '''
         # get configuration_id
-        data = self.get_entities_by_name('default', 0, 'Configuration')
-        conf_id = data[0]['id']
+        configuration = self.__configuration_client.getDefaultConfiguration()
 
-        views = []
+        if not configuration:
+            raise Exception('No default configuration found.')
+
+        views_ids: list[tuple[Literal["intern", "extern"], int]] = []
 
         if view_arg in ('all', 'intern'):
-            data = self.get_entities_by_name('intern', conf_id, 'View')
-            views.append(('intern', data[0]['id']))
+            data = self.__view_client.filterViewsByName('intern', configuration.id)
+            if len(data) > 0:
+                views_ids.append(('intern', data[0].id))
 
         if view_arg in ('all', 'extern'):
-            data = self.get_entities_by_name('extern', conf_id, 'View')
-            views.append(('extern', data[0]['id']))
+            data = self.__view_client.filterViewsByName('extern', configuration.id)
+            if len(data) > 0:
+                views_ids.append(('extern', data[0].id))
 
-        return views
+        return views_ids
 
-    def get_record(self, view, domain):
+    def get_record(self, view: int, domain):
         '''Get record for domain in specified view.
         '''
 
